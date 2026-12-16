@@ -170,7 +170,7 @@
           test-vm = nixpkgs.lib.nixosSystem {
             system = "x86_64-linux";
             modules = [
-              test-vm.baselineConfig
+              (import test-vm.baselineConfig {})
               # test config
               self.nixosModules.default
               testConfig
