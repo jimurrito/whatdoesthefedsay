@@ -11,7 +11,7 @@
 {
   description = "(W)hat(D)oes(T)he(F)ed(S)ay script and service";
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     test-vm = {
       url = "github:jimurrito/nixos-test-vm";
       inputs.nixpkgs.follows = "nixpkgs";
