@@ -1,5 +1,7 @@
 # WhatDoesTheFedSay — Script Reference
 
+> **Deprecated:** this describes the `-TokenPath` mode, which commits straight to GitHub through the Git Data API. The rate is now written locally and committed by the Forgejo Actions workflow (`.forgejo/workflows/update-rate.yml`); this mode will be removed along with the systemd service.
+
 ## Overview
 
 This PowerShell script automates fetching the Federal Reserve's current effective interest rate and committing it as a JSON file to a GitHub repository. It does this through two external systems: the **Federal Reserve website** and the **GitHub Git Data API**.

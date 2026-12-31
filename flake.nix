@@ -1,4 +1,8 @@
 /*
+  DEPRECATED: the systemd service (nixosModules.default) is superseded by the
+  Forgejo Actions workflow in .forgejo/workflows/update-rate.yml and will be
+  removed in a future release.
+
   Example config
 
   services.wdtfs = {
@@ -97,7 +101,7 @@
         {
           # Options for services overlay
           options.services.wdtfs = with lib; {
-            enable = mkEnableOption "WDTFS scheduled service";
+            enable = mkEnableOption "WDTFS scheduled service (deprecated)";
             keyPath = mkOption {
               type = types.str;
               default = "/root/wdtfs-key";
@@ -112,6 +116,9 @@
           #
           # config to be implemented via the `options`
           config = lib.mkIf wdtfs-nixops.enable {
+            warnings = [
+              "services.wdtfs is deprecated: the rate is now updated by the Forgejo Actions workflow (.forgejo/workflows/update-rate.yml). This module will be removed in a future release."
+            ];
             # Imports the overlay to put sonarr-cleanup in pkgs
             nixpkgs.overlays = [ self.overlays.default ];
             # rootless identity

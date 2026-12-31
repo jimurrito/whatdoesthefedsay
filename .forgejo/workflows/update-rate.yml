@@ -1,0 +1,77 @@
+#
+# Records the current effective federal funds rate.
+#
+# On a schedule (or by hand) this runs getrate.ps1, which scrapes the Fed's
+# H.15 release page and writes the rate as JSON to rate.html. The change is
+# committed to main here on Forgejo, and the repository's push mirror carries
+# it on to GitHub, where GitHub Pages serves it.
+#
+# Replaces the deprecated NixOS systemd service (nixosModules.default).
+#
+# Repository settings it reads:
+#   secrets.RELEASE_TOKEN   optional; a Forgejo token with repo write access,
+#                           used instead of the automatic token if that one
+#                           may not push to main.
+#
+name: update-rate
+
+on:
+  schedule:
+    - cron: "0 5-17 * * 1-5" # every hour 05:00-17:00 UTC, Mon-Fri
+  workflow_dispatch: # allow manual runs from the Actions tab
+
+concurrency:
+  group: update-rate
+  cancel-in-progress: false
+
+jobs:
+  update:
+    # Runs directly on the NixOS runner host (label "nixos", host executor).
+    # Every tool comes from a nix shell and checkout is a plain git clone
+    # (no JS actions), so the host only needs `nix` on its PATH.
+    runs-on: nixos
+    defaults:
+      run:
+        shell: nix shell nixpkgs#bash nixpkgs#coreutils nixpkgs#git nixpkgs#jq nixpkgs#powershell --command bash -e {0}
+        working-directory: repo
+    env:
+      NIX_CONFIG: |
+        experimental-features = nix-command flakes
+        accept-flake-config = false
+      TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      POWERSHELL_TELEMETRY_OPTOUT: "1"
+    steps:
+      # Plain git clone instead of actions/checkout, which would need node.
+      # Auth uses a basic-auth header so the token never lands in the remote
+      # URL or .git/config.
+      - name: Checkout
+        working-directory: ${{ github.workspace }}
+        run: |
+          rm -rf repo
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraHeader="Authorization: basic $auth" \
+            clone --branch main --depth 1 \
+            "${{ github.server_url }}/${{ github.repository }}.git" repo
+
+      - name: Fetch the rate
+        run: pwsh -NonInteractive -NoLogo -NoProfile -File ./getrate.ps1 -Path rate.html
+
+      - name: Commit and push
+        run: |
+          if git diff --quiet -- rate.html; then
+            echo "rate.html unchanged, nothing to commit."
+            exit 0
+          fi
+          git config user.name "forgejo-actions"
+          git config user.email "forgejo-actions@noreply.localhost"
+          # Same "<date> - <seed>" message the old service used.
+          msg=$(jq -r '"\(.date) - \(.seed)"' rate.html)
+          git add rate.html
+          git commit -m "$msg"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c http.extraHeader="Authorization: basic $auth" push origin HEAD:main
+
+      - name: Clean up
+        if: always()
+        working-directory: ${{ github.workspace }}
+        run: rm -rf repo
